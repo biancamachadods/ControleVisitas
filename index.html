@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMA UBS - Controle de Visitas ACS</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  /* =============================================
+     VARIÁVEIS E RESET
+  ============================================= */
+  :root {
+    --verde: #27ae60;
+    --verde-claro: #2ecc71;
+    --vermelho: #e74c3c;
+    --vermelho-claro: #ff6b6b;
+    --amarelo: #f39c12;
+    --amarelo-claro: #f1c40f;
+    --azul-escuro: #1a3a5c;
+    --azul-medio: #2980b9;
+    --azul-claro: #3498db;
+    --cinza-claro: #ecf0f1;
+    --cinza-medio: #bdc3c7;
+    --branco: #ffffff;
+    --texto-escuro: #2c3e50;
+    --sombra: 0 4px 15px rgba(0,0,0,0.15);
+    --borda-radius: 8px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f4f8;
+    color: var(--texto-escuro);
+    min-height: 100vh;
+  }
+
+  /* =============================================
+     CABEÇALHO
+  ============================================= */
+  #cabecalho {
+    background: linear-gradient(135deg, var(--azul-escuro) 0%, var(--azul-medio) 100%);
+    color: white;
+    padding: 14px 16px 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--sombra);
+  }
+
+  #cabecalho h1 {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 10px;
+    line-height: 1.3;
+  }
+
+  .campos-topo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+
+  .campo-grupo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .campo-grupo label {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.8;
+  }
+
+  .campo-grupo input,
+  .campo-grupo select {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    width: 90px;
+    outline: none;
+    transition: background 0.2s;
+  }
+
+  .campo-grupo input::placeholder { color: rgba(255,255,255,0.5); }
+  .campo-grupo input:focus,
+  .campo-grupo select:focus { background: rgba(255,255,255,0.25); }
+
+  .campo-grupo select option { color: var(--texto-escuro); background: white; }
+
+  /* Botões de ação */
+  .botoes-acao {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .btn:active { transform: scale(0.96); }
+
+  .btn-pdf { background: #e74c3c; color: white; }
+  .btn-pdf:hover { background: #c0392b; }
+
+  .btn-reset { background: #95a5a6; color: white; }
+  .btn-reset:hover { background: #7f8c8d; }
+
+  .btn-export { background: #27ae60; color: white; }
+  .btn-export:hover { background: #219a52; }
+
+  /* Legenda */
+  .legenda {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+
+  .legenda-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .legenda-cor {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(255,255,255,0.3);
+  }
+
+  /* Contador */
+  .contadores {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+
+  .contador-item {
+    background: rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  /* =============================================
+     GRID PRINCIPAL
+  ============================================= */
+  #conteudo {
+    padding: 12px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  #grid-mapa {
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    gap: 4px;
+    margin-top: 0;
+  }
+
+  /* =============================================
+     CÉLULAS
+  ============================================= */
+  .celula {
+    background: white;
+    border: 1.5px solid var(--cinza-medio);
+    border-radius: var(--borda-radius);
+    padding: 4px 2px;
+    min-height: 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s;
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .celula:hover {
+    transform: scale(1.06);
+    z-index: 5;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  .celula:active { transform: scale(0.97); }
+
+  .celula-codigo {
+    font-size: 9px;
+    font-weight: 800;
+    color: rgba(0,0,0,0.45);
+    letter-spacing: 0.3px;
+    line-height: 1;
+  }
+
+  .celula-valor {
+    font-size: 9px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.2;
+    padding: 0 2px;
+    word-break: break-word;
+    max-width: 100%;
+  }
+
+  /* Estados de cor */
+  .celula.verde {
+    background: linear-gradient(135deg, #d5f5e3, #a9dfbf);
+    border-color: var(--verde);
+  }
+  .celula.verde .celula-codigo { color: #1a7a42; }
+  .celula.verde .celula-valor { color: #145a32; }
+
+  .celula.vermelho {
+    background: linear-gradient(135deg, #fadbd8, #f5b7b1);
+    border-color: var(--vermelho);
+  }
+  .celula.vermelho .celula-codigo { color: #922b21; }
+  .celula.vermelho .celula-valor { color: #7b241c; }
+
+  .celula.amarelo {
+    background: linear-gradient(135deg, #fef9e7, #fad7a0);
+    border-color: var(--amarelo);
+  }
+  .celula.amarelo .celula-codigo { color: #7d6608; }
+  .celula.amarelo .celula-valor { color: #6e2f1a; }
+
+  /* =============================================
+     MODAL
+  ============================================= */
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    backdrop-filter: blur(3px);
+  }
+
+  #overlay.ativo { display: flex; }
+
+  #modal {
+    background: white;
+    border-radius: 14px;
+    padding: 24px;
+    width: 100%;
+    max-width: 340px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: slideUp 0.25s ease;
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  #modal-titulo {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--azul-escuro);
+    text-align: center;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+
+  #modal-subtitulo {
+    font-size: 11px;
+    color: #888;
+    text-align: center;
+    margin-bottom: 18px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .modal-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  #modal-nome-input {
+    width: 100%;
+    border: 2px solid var(--cinza-medio);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 15px;
+    font-weight: 600;
+    text-transform: uppercase;
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 12px;
+  }
+
+  #modal-nome-input:focus { border-color: var(--azul-claro); }
+
+  .modal-opcoes {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .btn-opcao {
+    flex: 1;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    padding: 10px 6px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .btn-opcao:active { transform: scale(0.95); }
+
+  .btn-ausente {
+    background: #fadbd8;
+    color: #922b21;
+    border-color: var(--vermelho);
+  }
+  .btn-ausente:hover, .btn-ausente.ativo {
+    background: var(--vermelho);
+    color: white;
+  }
+
+  .btn-x {
+    background: #fef9e7;
+    color: #7d6608;
+    border-color: var(--amarelo);
+  }
+  .btn-x:hover, .btn-x.ativo {
+    background: var(--amarelo);
+    color: white;
+  }
+
+  .modal-acoes {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-salvar {
+    flex: 2;
+    background: var(--azul-escuro);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .btn-salvar:hover { background: var(--azul-medio); }
+  .btn-salvar:active { transform: scale(0.97); }
+
+  .btn-limpar-celula {
+    flex: 1;
+    background: #ecf0f1;
+    color: #7f8c8d;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-limpar-celula:hover { background: #d5dbdb; }
+
+  .btn-fechar {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: none;
+    border: none;
+    font-size: 22px;
+    color: #aaa;
+    cursor: pointer;
+    line-height: 1;
+    padding: 2px;
+  }
+
+  .btn-fechar:hover { color: #333; }
+
+  /* =============================================
+     TOAST NOTIFICAÇÃO
+  ============================================= */
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--azul-escuro);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 9999;
+    transition: transform 0.3s ease;
+    pointer-events: none;
+  }
+
+  #toast.visivel { transform: translateX(-50%) translateY(0); }
+
+  /* =============================================
+     RESPONSIVO MOBILE
+  ============================================= */
+  @media (max-width: 600px) {
+    #cabecalho h1 { font-size: 11px; }
+
+    .campo-grupo input,
+    .campo-grupo select { width: 75px; font-size: 10px; }
+
+    #grid-mapa { gap: 3px; }
+
+    .celula {
+      min-height: 46px;
+      border-radius: 5px;
+    }
+
+    .celula-codigo { font-size: 8px; }
+    .celula-valor { font-size: 8px; }
+
+    .btn { font-size: 10px; padding: 6px 9px; }
+  }
+
+  @media (max-width: 400px) {
+    .campo-grupo input,
+    .campo-grupo select { width: 64px; }
+
+    .celula {
+      min-height: 40px;
+      padding: 2px 1px;
+    }
+
+    .celula-codigo { font-size: 7px; }
+    .celula-valor { font-size: 7px; }
+  }
+
+  /* =============================================
+     ÁREA DE IMPRESSÃO (PDF)
+  ============================================= */
+  #area-impressao {
+    display: none;
+    position: fixed;
+    left: -9999px;
+    top: 0;
+    width: 1200px;
+    background: white;
+    padding: 20px;
+    z-index: -1;
+  }
+
+  .impressao-header {
+    text-align: center;
+    border-bottom: 3px solid var(--azul-escuro);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+
+  .impressao-header h2 {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--azul-escuro);
+  }
+
+  .impressao-header .impressao-info {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .impressao-info span { font-weight: 700; }
+  .impressao-info b { color: var(--azul-medio); }
+
+  .impressao-grid {
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    gap: 3px;
+  }
+
+  .impressao-celula {
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 4px 3px;
+    min-height: 60px;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    text-align: center;
+    overflow: visible;
+  }
+
+  .impressao-celula.verde { background: #d5f5e3; border-color: #27ae60; }
+  .impressao-celula.vermelho { background: #fadbd8; border-color: #e74c3c; }
+  .impressao-celula.amarelo { background: #fef9e7; border-color: #f39c12; }
+
+  .impressao-codigo { font-weight: 800; color: #555; font-size: 8px; line-height: 1.2; }
+  .impressao-valor {
+    font-weight: 700;
+    font-size: 9px;
+    word-break: break-all;
+    overflow-wrap: break-word;
+    line-height: 1.3;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .impressao-footer {
+    margin-top: 16px;
+    border-top: 2px solid #eee;
+    padding-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #666;
+  }
+</style>
+</head>
+<body>
+
+<!-- =============================================
+     CABEÇALHO FIXO
+============================================= -->
+<div id="cabecalho">
+  <h1>🏥 AMA UBS INTEGRADA JD. SÃO FRANCISCO II</h1>
+
+  <div class="campos-topo">
+    <div class="campo-grupo">
+      <label>Equipe</label>
+      <input type="text" id="campo-equipe" placeholder="Ex: A" maxlength="20">
+    </div>
+    <div class="campo-grupo">
+      <label>Área</label>
+      <input type="text" id="campo-area" placeholder="Ex: 01" maxlength="20">
+    </div>
+    <div class="campo-grupo">
+      <label>Ano</label>
+      <input type="number" id="campo-ano" placeholder="2025" min="2020" max="2099">
+    </div>
+    <div class="campo-grupo">
+      <label>ACS</label>
+      <input type="text" id="campo-acs" placeholder="Nome" maxlength="30">
+    </div>
+    <div class="campo-grupo">
+      <label>Mês</label>
+      <select id="campo-mes">
+        <option value="">Mês</option>
+        <option value="Janeiro">Janeiro</option>
+        <option value="Fevereiro">Fevereiro</option>
+        <option value="Março">Março</option>
+        <option value="Abril">Abril</option>
+        <option value="Maio">Maio</option>
+        <option value="Junho">Junho</option>
+        <option value="Julho">Julho</option>
+        <option value="Agosto">Agosto</option>
+        <option value="Setembro">Setembro</option>
+        <option value="Outubro">Outubro</option>
+        <option value="Novembro">Novembro</option>
+        <option value="Dezembro">Dezembro</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="botoes-acao">
+    <button class="btn btn-pdf" onclick="gerarPDF()">📄 Gerar PDF</button>
+    <button class="btn btn-export" onclick="exportarBackup()">💾 Backup</button>
+    <button class="btn btn-reset" onclick="resetarMes()">🗑 Resetar</button>
+    <button class="btn btn-export" onclick="importarBackup()">📥 Importar</button>
+    <input type="file" id="input-importar" accept=".json" style="display:none" onchange="processarImportacao(event)">
+  </div>
+
+  <div class="legenda">
+    <div class="legenda-item">
+      <div class="legenda-cor" style="background:#a9dfbf; border-color:#27ae60;"></div>
+      <span>Visitado</span>
+    </div>
+    <div class="legenda-item">
+      <div class="legenda-cor" style="background:#f5b7b1; border-color:#e74c3c;"></div>
+      <span>Ausente</span>
+    </div>
+    <div class="legenda-item">
+      <div class="legenda-cor" style="background:#fad7a0; border-color:#f39c12;"></div>
+      <span>X</span>
+    </div>
+    <div class="legenda-item">
+      <div class="legenda-cor" style="background:white; border-color:#bdc3c7;"></div>
+      <span>Vazio</span>
+    </div>
+  </div>
+
+  <div class="contadores">
+    <div class="contador-item" id="cnt-total">Total: 263</div>
+    <div class="contador-item" id="cnt-visitados" style="color:#2ecc71;">✓ 0</div>
+    <div class="contador-item" id="cnt-ausentes" style="color:#ff6b6b;">✗ 0</div>
+    <div class="contador-item" id="cnt-x" style="color:#f1c40f;">X 0</div>
+    <div class="contador-item" id="cnt-vazios">Vazios: 263</div>
+  </div>
+</div>
+
+<!-- =============================================
+     GRID PRINCIPAL
+============================================= -->
+<div id="conteudo">
+  <div id="grid-mapa"></div>
+</div>
+
+<!-- =============================================
+     MODAL
+============================================= -->
+<div id="overlay" onclick="fecharModalFora(event)">
+  <div id="modal">
+    <button class="btn-fechar" onclick="fecharModal()">✕</button>
+    <div id="modal-titulo">F001</div>
+    <div id="modal-subtitulo">Clique para registrar</div>
+
+    <label class="modal-label">Nome do morador</label>
+    <input type="text" id="modal-nome-input" placeholder="Digite o nome..." maxlength="40">
+
+    <div class="modal-opcoes">
+      <button class="btn-opcao btn-ausente" id="btn-ausente" onclick="selecionarOpcao('AUSENTE')">
+        🔴 AUSENTE
+      </button>
+      <button class="btn-opcao btn-x" id="btn-x" onclick="selecionarOpcao('X')">
+        🟡 X
+      </button>
+    </div>
+
+    <div class="modal-acoes">
+      <button class="btn-limpar-celula" onclick="limparCelula()">Limpar</button>
+      <button class="btn-salvar" onclick="salvarCelula()">✓ Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- =============================================
+     ÁREA PARA IMPRESSÃO/PDF
+============================================= -->
+<div id="area-impressao">
+  <div class="impressao-header">
+    <h2>🏥 AMA UBS INTEGRADA JD. SÃO FRANCISCO II</h2>
+    <div class="impressao-info">
+      <span>Equipe: <b id="imp-equipe"></b></span>
+      <span>Área: <b id="imp-area"></b></span>
+      <span>ACS: <b id="imp-acs"></b></span>
+      <span>Mês: <b id="imp-mes"></b></span>
+      <span>Ano: <b id="imp-ano"></b></span>
+    </div>
+  </div>
+  <div class="impressao-grid" id="impressao-grid"></div>
+  <div class="impressao-footer">
+    <span id="imp-resumo"></span>
+    <span>Gerado em: <b id="imp-data"></b></span>
+  </div>
+</div>
+
+<!-- =============================================
+     TOAST
+============================================= -->
+<div id="toast"></div>
+
+<!-- =============================================
+     JAVASCRIPT
+============================================= -->
+<script>
+// =============================================
+// VARIÁVEIS GLOBAIS
+// =============================================
+const TOTAL_CELULAS = 263;
+let codigoAtual = null;      // Célula aberta no modal
+let opcaoSelecionada = null; // 'AUSENTE' ou 'X' ou null
+
+// Chave base do localStorage
+const KEY_DADOS   = 'acs_dados';
+const KEY_CONFIG  = 'acs_config';
+
+// =============================================
+// INICIALIZAÇÃO
+// =============================================
+document.addEventListener('DOMContentLoaded', () => {
+  carregarConfig();
+  renderizarGrid();
+  carregarDados();
+  atualizarContadores();
+  configurarAutoSalvarCampos();
+});
+
+// =============================================
+// CONFIGURAÇÃO DOS CAMPOS (EQUIPE, ACS, etc.)
+// =============================================
+function configurarAutoSalvarCampos() {
+  const campos = ['campo-equipe','campo-area','campo-ano','campo-acs','campo-mes'];
+  campos.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', salvarConfig);
+      el.addEventListener('change', salvarConfig);
+    }
+  });
+}
+
+function salvarConfig() {
+  const config = {
+    equipe: document.getElementById('campo-equipe').value,
+    area:   document.getElementById('campo-area').value,
+    ano:    document.getElementById('campo-ano').value,
+    acs:    document.getElementById('campo-acs').value,
+    mes:    document.getElementById('campo-mes').value,
+  };
+  localStorage.setItem(KEY_CONFIG, JSON.stringify(config));
+}
+
+function carregarConfig() {
+  const config = JSON.parse(localStorage.getItem(KEY_CONFIG) || '{}');
+  if (config.equipe) document.getElementById('campo-equipe').value = config.equipe;
+  if (config.area)   document.getElementById('campo-area').value   = config.area;
+  if (config.ano)    document.getElementById('campo-ano').value    = config.ano;
+  if (config.acs)    document.getElementById('campo-acs').value    = config.acs;
+  if (config.mes)    document.getElementById('campo-mes').value    = config.mes;
+  if (!config.ano)   document.getElementById('campo-ano').value    = new Date().getFullYear();
+}
+
+// =============================================
+// GERAÇÃO DO GRID
+// =============================================
+function renderizarGrid() {
+  const grid = document.getElementById('grid-mapa');
+  grid.innerHTML = '';
+
+  for (let i = 1; i <= TOTAL_CELULAS; i++) {
+    const codigo = gerarCodigo(i);
+    const celula = document.createElement('div');
+    celula.className = 'celula';
+    celula.id = 'cel-' + codigo;
+    celula.dataset.codigo = codigo;
+    celula.innerHTML = `
+      <span class="celula-codigo">${codigo}</span>
+      <span class="celula-valor"></span>
+    `;
+    celula.addEventListener('click', () => abrirModal(codigo));
+    grid.appendChild(celula);
+  }
+}
+
+// Formata o código: F001, F002, ..., F263
+function gerarCodigo(n) {
+  return 'F' + String(n).padStart(3, '0');
+}
+
+// =============================================
+// DADOS (localStorage)
+// =============================================
+function getDados() {
+  return JSON.parse(localStorage.getItem(KEY_DADOS) || '{}');
+}
+
+function setDados(dados) {
+  localStorage.setItem(KEY_DADOS, JSON.stringify(dados));
+}
+
+function carregarDados() {
+  const dados = getDados();
+  // Aplica os estados salvos em cada célula
+  for (const [codigo, valor] of Object.entries(dados)) {
+    aplicarEstadoCelula(codigo, valor);
+  }
+}
+
+// =============================================
+// APLICAR ESTADO VISUAL NA CÉLULA
+// =============================================
+function aplicarEstadoCelula(codigo, valor) {
+  const celula = document.getElementById('cel-' + codigo);
+  if (!celula) return;
+
+  // Limpa classes de cor
+  celula.classList.remove('verde', 'vermelho', 'amarelo');
+
+  const span = celula.querySelector('.celula-valor');
+
+  if (!valor || valor === '') {
+    span.textContent = '';
+  } else if (valor === 'AUSENTE') {
+    celula.classList.add('vermelho');
+    span.textContent = 'AUSENTE';
+  } else if (valor === 'X') {
+    celula.classList.add('amarelo');
+    span.textContent = 'X';
+  } else {
+    // Nome de pessoa
+    celula.classList.add('verde');
+    // Mostra nome abreviado se muito longo
+    span.textContent = valor.length > 10 ? valor.substring(0, 10) + '…' : valor;
+  }
+}
+
+// =============================================
+// MODAL
+// =============================================
+function abrirModal(codigo) {
+  codigoAtual = codigo;
+  opcaoSelecionada = null;
+
+  // Carrega valor atual
+  const dados = getDados();
+  const valorAtual = dados[codigo] || '';
+
+  // Preenche modal
+  document.getElementById('modal-titulo').textContent = codigo;
+  document.getElementById('modal-subtitulo').textContent = 'Registrar visita';
+
+  // Campo nome
+  const inputNome = document.getElementById('modal-nome-input');
+
+  if (valorAtual === 'AUSENTE' || valorAtual === 'X') {
+    inputNome.value = '';
+    selecionarOpcao(valorAtual, false);
+  } else {
+    inputNome.value = valorAtual;
+    // Reset botões
+    document.getElementById('btn-ausente').classList.remove('ativo');
+    document.getElementById('btn-x').classList.remove('ativo');
+  }
+
+  document.getElementById('overlay').classList.add('ativo');
+
+  // Foco automático no input após animação
+  setTimeout(() => inputNome.focus(), 250);
+}
+
+function fecharModal() {
+  document.getElementById('overlay').classList.remove('ativo');
+  codigoAtual = null;
+  opcaoSelecionada = null;
+}
+
+function fecharModalFora(event) {
+  if (event.target === document.getElementById('overlay')) {
+    fecharModal();
+  }
+}
+
+// Tecla ESC fecha modal
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') fecharModal();
+  if (e.key === 'Enter' && codigoAtual) salvarCelula();
+});
+
+// =============================================
+// SELECIONAR OPÇÃO (AUSENTE / X)
+// =============================================
+function selecionarOpcao(opcao, limparInput = true) {
+  // Toggle: se já ativo, desativa
+  if (opcaoSelecionada === opcao) {
+    opcaoSelecionada = null;
+    document.getElementById('btn-ausente').classList.remove('ativo');
+    document.getElementById('btn-x').classList.remove('ativo');
+    return;
+  }
+
+  opcaoSelecionada = opcao;
+
+  // Visual dos botões
+  document.getElementById('btn-ausente').classList.toggle('ativo', opcao === 'AUSENTE');
+  document.getElementById('btn-x').classList.toggle('ativo', opcao === 'X');
+
+  // Limpa o campo nome ao escolher opção
+  if (limparInput) {
+    document.getElementById('modal-nome-input').value = '';
+  }
+}
+
+// Campo nome: se digitar, desmarca opção
+document.getElementById('modal-nome-input').addEventListener('input', function() {
+  if (this.value.trim()) {
+    opcaoSelecionada = null;
+    document.getElementById('btn-ausente').classList.remove('ativo');
+    document.getElementById('btn-x').classList.remove('ativo');
+  }
+});
+
+// =============================================
+// SALVAR CÉLULA
+// =============================================
+function salvarCelula() {
+  if (!codigoAtual) return;
+
+  const dados = getDados();
+  let valor = '';
+
+  if (opcaoSelecionada) {
+    valor = opcaoSelecionada;
+  } else {
+    valor = document.getElementById('modal-nome-input').value.trim().toUpperCase();
+  }
+
+  if (valor) {
+    dados[codigoAtual] = valor;
+  } else {
+    delete dados[codigoAtual]; // Limpa célula se vazio
+  }
+
+  setDados(dados);
+  aplicarEstadoCelula(codigoAtual, valor);
+  atualizarContadores();
+  fecharModal();
+  mostrarToast('Salvo!');
+}
+
+// =============================================
+// LIMPAR CÉLULA
+// =============================================
+function limparCelula() {
+  if (!codigoAtual) return;
+
+  const dados = getDados();
+  delete dados[codigoAtual];
+  setDados(dados);
+  aplicarEstadoCelula(codigoAtual, '');
+  atualizarContadores();
+  fecharModal();
+  mostrarToast('Célula limpa!');
+}
+
+// =============================================
+// CONTADORES
+// =============================================
+function atualizarContadores() {
+  const dados = getDados();
+  let visitados = 0, ausentes = 0, xs = 0;
+
+  for (const v of Object.values(dados)) {
+    if (v === 'AUSENTE') ausentes++;
+    else if (v === 'X') xs++;
+    else if (v) visitados++;
+  }
+
+  const preenchidos = visitados + ausentes + xs;
+  const vazios = TOTAL_CELULAS - preenchidos;
+
+  document.getElementById('cnt-visitados').textContent = `✓ ${visitados}`;
+  document.getElementById('cnt-ausentes').textContent  = `✗ ${ausentes}`;
+  document.getElementById('cnt-x').textContent         = `X ${xs}`;
+  document.getElementById('cnt-vazios').textContent    = `Vazios: ${vazios}`;
+}
+
+// =============================================
+// RESETAR MÊS
+// =============================================
+function resetarMes() {
+  if (!confirm('⚠️ Tem certeza que deseja limpar TODOS os dados do mês?\nEsta ação não pode ser desfeita!')) return;
+
+  localStorage.removeItem(KEY_DADOS);
+
+  // Limpa visual de todas as células
+  for (let i = 1; i <= TOTAL_CELULAS; i++) {
+    aplicarEstadoCelula(gerarCodigo(i), '');
+  }
+
+  atualizarContadores();
+  mostrarToast('Dados resetados!');
+}
+
+// =============================================
+// EXPORTAR BACKUP JSON
+// =============================================
+function exportarBackup() {
+  const dados   = getDados();
+  const config  = JSON.parse(localStorage.getItem(KEY_CONFIG) || '{}');
+  const backup  = { config, dados, exportadoEm: new Date().toISOString() };
+  const blob    = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url     = URL.createObjectURL(blob);
+  const a       = document.createElement('a');
+  const mes     = config.mes || 'mes';
+  const ano     = config.ano || new Date().getFullYear();
+  a.href        = url;
+  a.download    = `acs_backup_${mes}_${ano}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  mostrarToast('Backup exportado!');
+}
+
+// =============================================
+// GERAR PDF
+// =============================================
+async function gerarPDF() {
+  mostrarToast('Gerando PDF...');
+
+  // Preenche área de impressão
+  const config = JSON.parse(localStorage.getItem(KEY_CONFIG) || '{}');
+  document.getElementById('imp-equipe').textContent = config.equipe || '-';
+  document.getElementById('imp-area').textContent   = config.area   || '-';
+  document.getElementById('imp-acs').textContent    = config.acs    || '-';
+  document.getElementById('imp-mes').textContent    = config.mes    || '-';
+  document.getElementById('imp-ano').textContent    = config.ano    || '-';
+  document.getElementById('imp-data').textContent   = new Date().toLocaleDateString('pt-BR');
+
+  // Resumo
+  const dados = getDados();
+  let visitados = 0, ausentes = 0, xs = 0;
+  for (const v of Object.values(dados)) {
+    if (v === 'AUSENTE') ausentes++;
+    else if (v === 'X') xs++;
+    else if (v) visitados++;
+  }
+  document.getElementById('imp-resumo').textContent =
+    `Visitados: ${visitados} | Ausentes: ${ausentes} | X: ${xs} | Vazios: ${TOTAL_CELULAS - visitados - ausentes - xs}`;
+
+  // Gera células de impressão
+  const impGrid = document.getElementById('impressao-grid');
+  impGrid.innerHTML = '';
+
+  for (let i = 1; i <= TOTAL_CELULAS; i++) {
+    const codigo = gerarCodigo(i);
+    const valor  = dados[codigo] || '';
+    let classe   = '';
+    let exibir   = '';
+
+    if (valor === 'AUSENTE') { classe = 'vermelho'; exibir = '✗ AUSENTE'; }
+    else if (valor === 'X')  { classe = 'amarelo';  exibir = 'X'; }
+    else if (valor)          { classe = 'verde';    exibir = valor; } // nome completo, sem corte
+
+    impGrid.innerHTML += `
+      <div class="impressao-celula ${classe}">
+        <span class="impressao-codigo">${codigo}</span>
+        <span class="impressao-valor">${exibir}</span>
+      </div>
+    `;
+  }
+
+  // Mostra área de impressão temporariamente
+  const area = document.getElementById('area-impressao');
+  area.style.display = 'block';
+  area.style.left    = '0';
+  area.style.position = 'absolute';
+  area.style.top     = '0';
+  area.style.zIndex  = '99999';
+
+  try {
+    const canvas = await html2canvas(area, {
+      scale: 1.5,
+      useCORS: true,
+      logging: false,
+    });
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
+    const pdfW    = pdf.internal.pageSize.getWidth();
+    const pdfH    = pdf.internal.pageSize.getHeight();
+    const imgW    = canvas.width;
+    const imgH    = canvas.height;
+    const ratio   = Math.min(pdfW / imgW, pdfH / imgH);
+    const w       = imgW * ratio;
+    const h       = imgH * ratio;
+    const x       = (pdfW - w) / 2;
+    const y       = (pdfH - h) / 2;
+
+    pdf.addImage(imgData, 'JPEG', x, y, w, h);
+
+    const nomeMes = config.mes || 'mes';
+    const nomeAno = config.ano || new Date().getFullYear();
+    pdf.save(`acs_visitas_${nomeMes}_${nomeAno}.pdf`);
+    mostrarToast('PDF gerado com sucesso!');
+  } catch (err) {
+    mostrarToast('Erro ao gerar PDF');
+    console.error(err);
+  } finally {
+    area.style.display  = 'none';
+    area.style.left     = '-9999px';
+    area.style.position = 'fixed';
+    area.style.zIndex   = '-1';
+  }
+}
+
+// =============================================
+// IMPORTAR BACKUP JSON
+// =============================================
+function importarBackup() {
+  document.getElementById('input-importar').value = '';
+  document.getElementById('input-importar').click();
+}
+
+function processarImportacao(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const backup = JSON.parse(e.target.result);
+
+      if (typeof backup !== 'object' || (!backup.dados && !backup.config)) {
+        mostrarToast('Arquivo inválido!');
+        return;
+      }
+
+      const mes = backup.config?.mes || '';
+      const ano = backup.config?.ano || '';
+      const info = mes && ano ? ` (${mes}/${ano})` : '';
+
+      if (!confirm(`Importar backup${info}?\n\nIsso vai substituir os dados e configurações atuais.`)) return;
+
+      if (backup.config) {
+        localStorage.setItem(KEY_CONFIG, JSON.stringify(backup.config));
+        carregarConfig();
+      }
+
+      if (backup.dados) {
+        localStorage.setItem(KEY_DADOS, JSON.stringify(backup.dados));
+      } else {
+        localStorage.removeItem(KEY_DADOS);
+      }
+
+      for (let i = 1; i <= TOTAL_CELULAS; i++) {
+        const codigo = gerarCodigo(i);
+        aplicarEstadoCelula(codigo, backup.dados?.[codigo] || '');
+      }
+
+      atualizarContadores();
+      mostrarToast('Backup importado com sucesso!');
+    } catch (err) {
+      mostrarToast('Erro ao ler arquivo!');
+      console.error(err);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// =============================================
+// TOAST
+// =============================================
+function mostrarToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('visivel');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('visivel'), 2500);
+}
+</script>
+</body>
+</html>
